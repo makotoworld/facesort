@@ -1,6 +1,6 @@
 [package]
 name = "facesort"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "写真を顔で人ごとに仕分ける（ローカル処理のみ）"
 publish = false
