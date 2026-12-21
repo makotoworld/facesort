@@ -1,0 +1,119 @@
+name: build
+
+# v* のタグを push すると、Mac（Apple シリコン）と Windows 用の zip を作って Releases に置く。
+# Actions 画面から手動で実行した場合は、zip を Artifacts として残すだけ。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            platform: mac
+            zip: facesort-mac-applesilicon.zip
+            exe: facesort
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            platform: windows
+            zip: facesort-windows.zip
+            exe: facesort.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: モデルファイルの SHA-256 を確認
+        run: |
+          check() { actual=$( (sha256sum "$2" 2>/dev/null || shasum -a 256 "$2") | cut -d' ' -f1); [ "$actual" = "$1" ] || { echo "SHA-256 mismatch: $2 ($actual)"; exit 1; }; }
+          check ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0 models/face_detection_yunet_2026may.onnx
+          check 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79 models/face_recognition_sface_2021dec.onnx
+
+      - name: Rust ツールチェーン
+        run: rustup show && rustup target add ${{ matrix.target }}
+
+      - name: 通信用ライブラリが入っていないことを確認
+        run: |
+          deps=$(cargo tree -e normal --target ${{ matrix.target }} --prefix none | cut -d' ' -f1 | sort -u)
+          bad=$(echo "$deps" | grep -E '^(reqwest|ureq|hyper|hyper-util|h2|rustls|native-tls|openssl|openssl-sys|curl|curl-sys|isahc|attohttpc|tungstenite|websocket|mio|tokio)$' || true)
+          if [ -n "$bad" ]; then echo "通信系のクレートが含まれています: $bad"; exit 1; fi
+          echo "OK: 通信系のクレートは含まれていません"
+
+      - name: テスト
+        run: cargo test --locked --release --target ${{ matrix.target }}
+
+      - name: ビルド
+        run: |
+          if [ "${{ matrix.platform }}" = windows ]; then
+            # まず C ランタイムも静的リンクして exe 1つで動くようにする。リンクできなければ通常のビルドにする。
+            if RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --release --target ${{ matrix.target }}; then
+              echo "CRT_STATIC=1" >> "$GITHUB_ENV"
+            else
+              echo "::warning::crt-static でリンクできなかったため、通常のビルドにします（VC++ ランタイム DLL を同梱）"
+              cargo build --locked --release --target ${{ matrix.target }}
+            fi
+          else
+            cargo build --locked --release --target ${{ matrix.target }}
+          fi
+
+      - name: 依存する DLL / dylib を表示
+        id: deps
+        run: |
+          exe=target/${{ matrix.target }}/release/${{ matrix.exe }}
+          extra=""
+          if [ "${{ matrix.platform }}" = windows ]; then
+            vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+            vs=$("$vswhere" -latest -property installationPath | tr -d '\r')
+            dumpbin=$(find "$vs/VC/Tools/MSVC" -path '*Hostx64/x64/dumpbin.exe' | head -1)
+            "$dumpbin" -nologo -dependents "$exe" | tee deps.txt
+            # Windows 11 に標準で無い VC++ ランタイムに依存していたら、exe の隣に置く（Microsoft が認めるローカル配置）
+            for dll in vcruntime140.dll vcruntime140_1.dll msvcp140.dll msvcp140_1.dll msvcp140_2.dll; do
+              if grep -qi "^ *$dll" deps.txt; then
+                src=$(find "$vs/VC/Redist/MSVC" -ipath "*x64/Microsoft.VC*.CRT/$dll" | head -1)
+                cp "$src" . && extra="$extra $dll"
+              fi
+            done
+          else
+            otool -L "$exe"
+            if otool -L "$exe" | tail -n +2 | grep -vE '^\s+(/usr/lib/|/System/Library/)'; then
+              echo "macOS 標準以外のライブラリに依存しています"; exit 1
+            fi
+          fi
+          echo "extra=$extra" >> "$GITHUB_OUTPUT"
+
+      - name: 動作確認（写真・顔フォルダが空のときに案内を出して止まる）
+        run: |
+          exe=$PWD/target/${{ matrix.target }}/release/${{ matrix.exe }}
+          d=$(mktemp -d); mkdir -p "$d/写真" "$d/顔"
+          set +e; "$exe" "$d" --batch > out.txt 2>&1; code=$?; set -e
+          cat out.txt
+          [ $code -eq 1 ] && grep -q "顔写真がありません" out.txt && grep -q "写真がありません" out.txt
+
+      - name: ライセンス一覧（Rust ライブラリ）
+        run: |
+          cargo install --locked cargo-about --version 0.9.3 --features cli
+          cargo about generate about.hbs -o target/licenses.html
+
+      - name: zip を作る
+        run: scripts/package.sh ${{ matrix.platform }} target/${{ matrix.target }}/release/${{ matrix.exe }} ${{ matrix.zip }} ${{ steps.deps.outputs.extra }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.zip }}
+          path: ${{ matrix.zip }}
+
+      - name: Releases に置く
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.zip }}

@@ -1,0 +1,20 @@
+[package]
+name = "facesort"
+version = "0.1.0"
+edition = "2024"
+description = "写真を顔で人ごとに仕分ける（ローカル処理のみ）"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+heic-rs = "=0.1.5"
+heif-oxide = "=0.3.0"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+ort = "=2.0.0-rc.15"
+rayon = "1.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+unicode-normalization = "0.1.26"
+
+[profile.release]
+strip = true

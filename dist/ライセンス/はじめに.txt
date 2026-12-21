@@ -1,0 +1,27 @@
+facesort に含まれる第三者のソフトウェアとモデルのライセンス
+================================================================
+
+■ 顔検出モデル YuNet（face_detection_yunet_2026may.onnx）
+  出典: OpenCV Zoo https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+        原典 https://github.com/ShiqiYu/libfacedetection.train
+  ライセンス: MIT License  Copyright (c) 2020 Shiqi Yu
+  → YuNet_LICENSE_MIT.txt
+  論文: Wu, Peng, Yu. "YuNet: A Tiny Millisecond-level Face Detector." Machine Intelligence Research, 2023.
+
+■ 顔照合モデル SFace（face_recognition_sface_2021dec.onnx）
+  出典: OpenCV Zoo https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface
+        原典 https://github.com/zhongyy/SFace
+  ライセンス: Apache License 2.0
+  → SFace_LICENSE_Apache-2.0.txt
+  論文: Zhong et al. "SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition." IEEE TIP, 2021.
+  SHA-256: 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79
+  注意: 配布されている重みの学習データ（どのデータセットで学習したか）は、2026年12月時点で
+        公式に明らかにされていません。詳しくは facesort の README を参照してください。
+
+■ ONNX Runtime（推論エンジン。実行ファイルに組み込み）
+  https://github.com/microsoft/onnxruntime
+  ライセンス: MIT License  Copyright (c) Microsoft Corporation
+  → ONNXRuntime_LICENSE_MIT.txt, ONNXRuntime_ThirdPartyNotices.txt
+
+■ Rust のライブラリ
+  → Rustライブラリ.html（自動生成）
