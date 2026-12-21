@@ -23,6 +23,7 @@
 ```
 facesort/
 ├─ facesort（Windows は facesort.exe）  ← ダブルクリックで実行
+├─ *.dll           ← Windows のみ。VC++ ランタイム（消さないでください）
 ├─ 写真/            ← 仕分けたい写真を入れる（サブフォルダも可）
 ├─ 顔/              ← 「氏名.jpg」を1人1枚以上（「氏名_2.jpg」のように複数可）
 ├─ 設定.toml        ← 閾値などの設定（無ければ既定値で動く）
@@ -209,7 +210,7 @@ scripts/package.sh mac target/release/facesort facesort-mac-applesilicon.zip
   6. 空フォルダで動作確認する
   7. ライセンス一覧を生成する
   8. zip を作る
-- Windows では、まず C ランタイムも静的リンクして exe 1つにします。リンクできない場合は通常ビルドにして、VC++ ランタイム DLL を exe の隣に置きます（Microsoft が認めるローカル配置）。**どちらになるかは、最初の CI 実行で確認が必要です。**
+- Windows では、まず C ランタイムも静的リンクして exe 1つにします。リンクできない場合は通常ビルドにして、VC++ ランタイム DLL を exe の隣に置きます（Microsoft が認めるローカル配置）。v0.1.0 の CI では静的リンクできなかったため、`vcruntime140.dll`・`vcruntime140_1.dll`・`msvcp140.dll`・`msvcp140_1.dll` を同梱しています。
 - macOS 版は、OS 標準以外のライブラリに依存していたら CI を失敗させます。
 - 署名なしの場合の開き方は `使い方.txt` に書いてあります。
 
@@ -259,4 +260,4 @@ scripts/package.sh mac target/release/facesort facesort-mac-applesilicon.zip
 
 - **子どもの写真**での精度。上の結果は大人の有名人の写真です。
 - **iPhone 実機の HEIC**（10bit・HDR・縦向き）。macOS の `sips` で作った HEIC でしか試していません。
-- **Windows 版の実行**。手元では `cargo check --target x86_64-pc-windows-msvc` が通ることまでしか確認していません。CI の初回実行で、ビルド・依存 DLL・空フォルダでの動作を確認します。
+- **Windows 実機での実行**。CI（`windows-2025`）でビルド・テスト・依存 DLL の確認・空フォルダでの起動までは通っていますが、写真を入れた仕分けとダブルクリック起動・SmartScreen の表示は実機で未確認です。
